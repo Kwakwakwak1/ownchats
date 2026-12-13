@@ -87,7 +87,7 @@ describe("matching a comment with shortcut keywords", () => {
     for (const text of ["skill", "SKILLS", "Skill please", "send the skill 🙌", "s k i l l", "Love this, skills!"]) {
       expect(matchComment([reel], REEL, text, shortcuts)?.id, text).toBe(1);
     }
-    for (const text of ["still", "I still don't get it", "What skill do I need for this to work?", "this skill is so overhyped honestly", "skil"]) {
+    for (const text of ["still", "I still don't get it", "What skill do I need for this to work?", "this skill is so overhyped honestly, sorry", "skil"]) {
       expect(matchComment([reel], REEL, text, shortcuts), text).toBeNull();
     }
     expect(matchComment([reel], REEL, "Great video, I watched it twice and learned a lot 🙌", shortcuts)?.id, "an emoji shortcut still counts anywhere").toBe(1);

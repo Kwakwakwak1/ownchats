@@ -303,7 +303,7 @@ export class KeywordSet {
 }
 
 /** How many words besides the keyword a comment may hold and still be answered by itself. */
-export const MAX_OTHER_WORDS = 3;
+export const MAX_OTHER_WORDS = 5;
 /** A comment with more words than this can't be short enough, whatever it says. */
 const MAX_COMMENT_WORDS = 40;
 const MENTION = /@[\p{L}\p{N}._]+/gu;
@@ -333,8 +333,8 @@ function ruleWords(normalised: string): string[] | null {
  * The comment rule: a comment is answered when it is the keyword, give or take a
  * few words. Emoji, punctuation, @mentions and repeats of the keyword don't count,
  * and up to MAX_OTHER_WORDS other words may sit around it, so "listen listen
- * listen", "Listen 🙌" and "yes listen please" match LISTEN, and "So now I have
- * to read instead listen?" does not. Spacing doesn't matter ("list en", "l i s t
+ * listen", "Listen 🙌", "yes listen please" and "omg I need this one! Listen"
+ * match LISTEN, and "So now I have to read instead listen?" does not. Spacing doesn't matter ("list en", "l i s t
  * e n", "setup" for SET UP), and in a keyword of 5 letters or more one letter may
  * be off ("lisen", "listten", "litsen"). Keywords with no letters or digits (🙌)
  * match anywhere, as before.
