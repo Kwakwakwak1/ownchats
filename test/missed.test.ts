@@ -25,7 +25,7 @@ const status = async (id: string) => (await env.DB.prepare("SELECT status, reaso
 describe("near misses", () => {
   it("catch typos, plurals, and joined or split words, with the spelling to add", () => {
     // Short comments like these are answered by the comment rule; near misses are what is left: longer comments, and more than one letter off.
-    const ask = "could you send me the";
+    const ask = "hey could you send me the";
     expect(nearMiss(`${ask} PROMTS please`, ["PROMPTS"])).toEqual({ keyword: "PROMPTS", spelling: "PROMTS" });
     expect(nearMiss(`${ask} promptss 🙏`, ["PROMPTS"])).toEqual({ keyword: "PROMPTS", spelling: "PROMPTSS" });
     expect(nearMiss("TEMPLATES!", ["TEMPLATE"])).toBeNull(); // one letter off, answered

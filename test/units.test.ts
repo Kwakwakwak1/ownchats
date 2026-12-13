@@ -139,13 +139,13 @@ describe("webhook parsing", () => {
 describe("the comment rule", () => {
   const listen = ["LISTEN"];
   it("answers a comment that is the keyword, give or take emoji, punctuation, repeats and a few words", () => {
-    for (const text of ["listen", "LISTEN!!", "Listen 🙌🔥", "listen listen listen", "#listen", "@a.friend listen", "yes listen please", "listen please send it", "🙏 Listen 🙏"]) {
+    for (const text of ["listen", "LISTEN!!", "Listen 🙌🔥", "listen listen listen", "#listen", "@a.friend listen", "yes listen please", "listen please send it", "🙏 Listen 🙏", "omg I need this one! Listen"]) {
       expect(commentMatch(text, listen), text).toBe("exact");
     }
   });
 
   it("leaves a longer comment that only mentions the keyword", () => {
-    for (const text of ["What is the advantage? So now I have to read instead listen?", "I would rather listen than read this", "listen to me, this is not how it works"]) {
+    for (const text of ["What is the advantage? So now I have to read instead listen?", "I would rather listen than read this", "listen to me, this is not how it works", "yes please can you send me the listen"]) {
       expect(commentMatch(text, listen), text).toBeNull();
     }
   });
