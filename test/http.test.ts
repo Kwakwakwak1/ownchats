@@ -51,6 +51,36 @@ describe("webhook", () => {
 });
 
 describe("admin pages", () => {
+  it("treats a malformed session cookie as unauthenticated", async () => {
+    const res = await w.fetch("/dashboard", { headers: { cookie: "ownchats_session=%ZZ" } });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toContain("/login");
+  });
+
+  it("resumes local admin pages after login but rejects unsafe redirects", async () => {
+    const login = (next: string) => w.fetch("/login", form("", { password: env.ADMIN_PASSWORD, next }));
+    const local = "/dashboard/activity?outcome=failed";
+    expect((await login(local)).headers.get("location")).toBe(local);
+    expect((await login("/setup")).headers.get("location")).toBe("/setup");
+    for (const next of [
+      "https://example.invalid", "//example.invalid", "/\\example.invalid",
+      "/\t/example.invalid", "/dashboard/../..//example.invalid", "/go/abcd1234",
+    ]) {
+      const res = await login(next);
+      expect(res.status, next).toBe(303);
+      expect(res.headers.get("location"), next).toBe("/dashboard");
+    }
+  });
+
+  it("refuses a cross-site login POST", async () => {
+    const res = await w.fetch("/login", {
+      ...form("", { password: env.ADMIN_PASSWORD, next: "/dashboard" }),
+      headers: { origin: "https://example.invalid", "content-type": "application/x-www-form-urlencoded" },
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
   it("send visitors to sign in", async () => {
     for (const path of ["/dashboard", "/setup", "/dashboard/leads"]) {
       const res = await w.fetch(path);

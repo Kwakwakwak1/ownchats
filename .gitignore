@@ -9,3 +9,6 @@ node_modules/
 coverage/
 dist/
 !.dev.vars.example
+wrangler.kwakworks.json
+wrangler.kwakwakwak.json
+wrangler.beardbandbykwak.json
