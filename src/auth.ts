@@ -12,7 +12,14 @@ function cookieValue(request: Request, name: string): string | null {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
     const [k, ...v] = part.trim().split("=");
-    if (k === name) return decodeURIComponent(v.join("="));
+    if (k === name) {
+      try {
+        return decodeURIComponent(v.join("="));
+      } catch {
+        // Invalid percent encoding is an invalid session, not a server error.
+        return null;
+      }
+    }
   }
   return null;
 }
@@ -30,6 +37,21 @@ export async function isAdmin(ctx: Ctx, request: Request): Promise<boolean> {
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   return !origin || origin === new URL(request.url).origin;
+}
+
+/** Only resume a request to this deployment's administrative pages after sign-in. */
+function safeLoginDestination(next: string, request: Request): string {
+  if (!next.startsWith("/") || next.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(next)) return "/dashboard";
+  try {
+    const base = new URL(request.url);
+    const target = new URL(next, base);
+    if (target.origin !== base.origin || !/^\/(?:dashboard|setup)(?:\/|$)/.test(target.pathname)) {
+      return "/dashboard";
+    }
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return "/dashboard";
+  }
 }
 
 export function loginPage(message = "", next = "/dashboard"): Response {
@@ -67,11 +89,12 @@ function clientIp(request: Request): string {
 }
 
 export async function handleLogin(ctx: Ctx, request: Request): Promise<Response> {
+  if (!sameOrigin(request)) return new Response("Cross-site request refused", { status: 403 });
   const password = ctx.env.ADMIN_PASSWORD;
   if (!password) return noPasswordPage();
   const form = await request.formData();
   const next = String(form.get("next") ?? "/dashboard");
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+  const safeNext = safeLoginDestination(next, request);
   const ip = clientIp(request);
   const failures = await ctx.db
     .prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ? AND at > ?")
