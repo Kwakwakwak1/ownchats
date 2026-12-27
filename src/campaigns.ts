@@ -372,7 +372,7 @@ export function validateCampaign(c: CampaignInput): string[] {
   return errors;
 }
 
-export async function saveCampaign(db: D1Database, c: CampaignInput, id: number | null, now: number): Promise<number> {
+function campaignFields(c: CampaignInput) {
   const values = [
     c.name,
     c.videoId,
@@ -407,17 +407,27 @@ export async function saveCampaign(db: D1Database, c: CampaignInput, id: number 
   const columns = `name, video_id, trial, trial_of, keywords, any_comment, media_id, media_label, public_replies, opening_text, opening_button, email_mode,
     email_prompt, email_reask, email_thanks, optional_prompt, optional_thanks, optional_thanks_button, consent_text, email_tag, link_text, links, link_title,
     follow_check, follow_prompt, follow_reask, follow_button, dm_keyword, active`;
+  return { columns, values };
+}
+
+/** Also used inside the self-hosted Social binding transaction. */
+export function insertCampaignStatement(db: D1Database, c: CampaignInput, now: number) {
+  const { columns, values } = campaignFields(c);
+  return db
+    // reply_cursor -1: no public reply used yet, so any variant can come first.
+    .prepare(
+      `INSERT INTO campaigns (${columns}, next_post_after, reply_cursor, created_at, updated_at, active_changed_at)
+       VALUES (${values.map(() => "?").join(", ")}, ?, -1, ?, ?, ?) RETURNING id`,
+    )
+    .bind(...values, c.nextPostAfter, now, now, now);
+}
+
+export async function saveCampaign(db: D1Database, c: CampaignInput, id: number | null, now: number): Promise<number> {
   if (id === null) {
-    const row = await db
-      // reply_cursor -1: no public reply used yet, so any variant can come first.
-      .prepare(
-        `INSERT INTO campaigns (${columns}, next_post_after, reply_cursor, created_at, updated_at, active_changed_at)
-         VALUES (${values.map(() => "?").join(", ")}, ?, -1, ?, ?, ?) RETURNING id`,
-      )
-      .bind(...values, c.nextPostAfter, now, now, now)
-      .first<{ id: number }>();
+    const row = await insertCampaignStatement(db, c, now).first<{ id: number }>();
     return row!.id;
   }
+  const { columns, values } = campaignFields(c);
   const sets = columns
     .split(",")
     .map((c) => `${c.trim()} = ?`)

@@ -63,3 +63,9 @@ If TLS terminates at an existing Cloudflare Tunnel, route the hostname through t
 - The timer updates the `alerts_at` setting about every five minutes. Once a read token has been configured, the authenticated `/api/health` response includes `checked_at`.
 - Give each account its own Meta app. Complete the checklist in `/setup`. Test only with the owner's approval and an account designated for testing. Keep the old bot off for any post being tested to avoid competing replies.
 - Before an upgrade, stop the container and back up the whole volume, including any WAL files. Keep backups private. Startup applies outstanding SQL migrations transactionally by full filename. To roll back a schema change, restore the matching backup with the previous image before restarting.
+
+## Engagement
+
+Social calls the self-hosted POST /social/engagement endpoint with a timestamped, domain-separated signature using the existing shared Meta app secret. The pilot accepts only the primary Kwakworks Instagram ID. Deploy Chat before the Social API, then the web app. Check Engagement for the connection status and the existing campaign counts. Creating a template never enables replies. Scheduling requires a single Kwakworks target, a matching caption and explicit approval. Pause a Social campaign from Engagement. Archiving a template only removes it from future selections.
+
+The Social worker waits for confirmed publication, then retries the same target independently of publishing. A missing or inferred media ID requires manual review. If activation is unconfirmed, check Chat before retrying. A retry cannot publish the post or create a second campaign for an existing binding. Pilot campaigns use the usual OwnChats comment matching and one private reply with a link. Keep shared shortcuts and comment likes off.

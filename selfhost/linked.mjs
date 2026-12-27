@@ -1,3 +1,4 @@
+import { socialEngagement, initEngagement } from "./engagement.mjs";
 import { join } from "node:path";
 import { openDatabase } from "./sqlite.mjs";
 import app from "../src/index.ts";
@@ -47,6 +48,7 @@ export async function linkedAccounts(root, dir) {
   const origin = root.PUBLIC_URL;
   const password = root.ADMIN_PASSWORD;
   const db = root.DB;
+  await initEngagement(db);
   const secondary = new Map();
   let roster, mainId, clients = new Map();
   const saved = await db.prepare("SELECT value FROM settings WHERE key = 'social_roster'").first("value");
@@ -158,6 +160,10 @@ export async function linkedAccounts(root, dir) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     if (path === "/social/sync") return sync(request);
+    if (path === "/social/engagement") {
+      const env = clients.get(mainId);
+      return env ? socialEngagement(request, await context(env)) : reject();
+    }
     if (!roster) return app.fetch(request, root, execution);
     if (path === "/social") return directory(request);
     if (path === "/webhook") return request.method === "POST" ? webhook(request, execution) : app.fetch(request, root, execution);
