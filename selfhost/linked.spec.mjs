@@ -70,6 +70,16 @@ test("Social sync, account-scoped navigation, signed webhook isolation and OAuth
     server = await linkedAccounts(env,dir);
     const child = server.active()[1].DB;
     expect((await loadSettings(child,password)).access_token).toBe("second-token");
+    const report = async (route, account) => {
+      const body = JSON.stringify({op:"report",account,at:Math.floor(Date.now()/1000)});
+      const sig = await hmacSha256Hex(secret,"ownchats-engagement-v1:"+body);
+      return request("/social/engagement/"+route,{method:"POST",body,headers:{"x-social-signature":sig}});
+    };
+    expect((await report(first,second)).status).toBe(403);
+    expect((await report(second,first)).status).toBe(403);
+    expect((await report("99999","99999")).status).toBe(404);
+    expect((await report(first,first)).status).toBe(200);
+    expect((await (await report(second,second)).json()).campaigns).toEqual([]);
     const res = await request(path+"/dashboard/settings/shortcuts",{ method:"POST", headers, body:new URLSearchParams({ shortcut_keywords:"extra" }) });
     expect(res.headers.get("location")).toContain(path+"/dashboard/settings");
     expect((await loadSettings(DB,password)).shortcut_keywords).toBeUndefined();
@@ -88,6 +98,7 @@ test("Social sync, account-scoped navigation, signed webhook isolation and OAuth
     roster.at++;
     expect((await sync()).status).toBe(200);
     expect(server.active()).toHaveLength(1);
+    expect((await report(second,second)).status).toBe(404);
     expect((await get(path+"/dashboard")).headers.get("location")).toBe("/social");
     expect((await child.prepare("SELECT count(*) n FROM comments").first("n"))).toBe(1);
   } finally {

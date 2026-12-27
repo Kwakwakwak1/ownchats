@@ -4,8 +4,6 @@ import { WEBHOOK_FIELDS } from "../src/meta/graph";
 import { shortcutKeywords } from "../src/settings";
 import { campaignCounts } from "../src/stats";
 
-// Only the primary pilot profile. Never resolve a target by display name.
-const KW = "17841415168274778";
 const error = (status, reason) => Response.json({ error: reason }, { status });
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
@@ -34,7 +32,8 @@ export async function socialEngagement(request, ctx) {
   try { data = JSON.parse(raw); } catch { return error(400,"Invalid JSON"); }
   const now = ctx.now();
   if (!Number.isSafeInteger(data?.at) || Math.abs(now/1000-data.at)>90 ||
-      data.account !== KW || s.ig_user_id !== KW || ctx.env.SOCIAL_ACCOUNT_ID !== KW)
+      typeof data.account !== "string" || !/^\d{5,25}$/.test(data.account) ||
+      data.account !== s.ig_user_id || data.account !== ctx.env.SOCIAL_ACCOUNT_ID)
     return error(403,"Wrong profile or expired request");
   const { op, target, media } = data;
   if (op === "check") return Response.json({ready: ready(ctx)});

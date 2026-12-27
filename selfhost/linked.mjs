@@ -79,6 +79,7 @@ export async function linkedAccounts(root, dir) {
         if (!secondary.has(a.id)) {
           const child = openDatabase(join(dir, "ig-" + a.id + ".sqlite"));
           child.migrate();
+          await initEngagement(child);
           secondary.set(a.id, child);
         }
         DB = secondary.get(a.id);
@@ -160,8 +161,12 @@ export async function linkedAccounts(root, dir) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     if (path === "/social/sync") return sync(request);
-    if (path === "/social/engagement") {
-      const env = clients.get(mainId);
+    // Keep the original primary endpoint during the rolling Social upgrade.
+    // Only an active roster entry may supply the database. The signed request
+    // must name that same account and match its stored Instagram identity.
+    const engagement = path.match(/^\/social\/engagement(?:\/(\d{5,25}))?$/);
+    if (engagement) {
+      const env = clients.get(engagement[1] ?? mainId);
       return env ? socialEngagement(request, await context(env)) : reject();
     }
     if (!roster) return app.fetch(request, root, execution);

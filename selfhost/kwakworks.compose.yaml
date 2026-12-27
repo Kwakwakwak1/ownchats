@@ -1,6 +1,6 @@
 services:
   ownchats:
-    image: localhost/ownchats-kwakworks:engagement-1
+    image: localhost/ownchats-kwakworks:libraries-1
     pull_policy: never
     restart: unless-stopped
     stop_grace_period: 30s
