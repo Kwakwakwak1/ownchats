@@ -1,5 +1,7 @@
 # OwnChats
 
+For a self-hosted installation on Coolify, see [Docker and SQLite setup](docs/coolify.md). The Cloudflare instructions below are a separate deployment option.
+
 Your own Instagram comment-to-DM bot. Someone comments a keyword on your Reel, and OwnChats replies under the comment and sends them a DM with your link. It can ask for their email first. It runs free on your own Cloudflare account, so there is no per-contact pricing and the leads are yours.
 
 I built this for my own Instagram account and I'm sharing it as-is. Take it, change it, run it. I don't promise support.

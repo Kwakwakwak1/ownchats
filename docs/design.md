@@ -232,5 +232,7 @@ Still open:
 
 ## Social Chat deployment decisions (2026-12-25)
 
+- Coolify can run the same application handlers in a single Node 24 container per Instagram account. The runtime in `selfhost/` uses local SQLite on a dedicated persistent volume and a non-overlapping one-minute timer. It tracks background work until shutdown. No Worker, D1 account, external scheduler or GitHub Actions runner is required for this path. Use a fixed HTTPS origin for callbacks and form checks. See [Coolify operations](coolify.md).
+
 - Authentication treats malformed percent encoding in the session cookie as an invalid session. Login POSTs use the same origin check as other administrative forms. The post-login destination is resolved against the request origin and limited to local `/dashboard` and `/setup` paths; valid deep links and query strings are preserved. No network requests, database schema changes or extra cryptographic operations are added.
 - Keep one source repository, but deploy a separate Worker and D1 database for each Instagram account. The optional `instance:config` script creates a local, ignored Wrangler config from the shared root configuration only after an existing D1 UUID is supplied. It never provisions or deploys; it refuses mismatched existing configs and duplicate database IDs among the local account configs. Each account has its own Worker secret and Meta application. The existing single-account deployment flow is unchanged.

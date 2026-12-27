@@ -1,0 +1,21 @@
+services:
+  ownchats:
+    image: localhost/ownchats-kwakworks:20261226-1
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      PUBLIC_URL: https://chat.kwakwakwak.com
+      ADMIN_PASSWORD: ${SERVICE_PASSWORD_64_KWAKWORKS}
+    expose:
+      - "3000"
+    volumes:
+      - kwakworks-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  kwakworks-data:

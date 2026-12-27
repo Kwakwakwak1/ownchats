@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!src/
+!src/**
+!migrations/
+!migrations/*.sql
+!selfhost/
+!selfhost/*.mjs
+**/._*
