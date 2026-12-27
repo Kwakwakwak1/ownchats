@@ -34,7 +34,7 @@ export function privacyPage(ctx: Ctx): Response {
       <p>${name}${s.sender_name && s.ig_username ? html` (${handle} on Instagram)` : ""}${address.map((l) => html`<br>${l}`)}<br>Contact: ${contact}</p>
       <p>You can unsubscribe from any email at any time, with the link in the email or by contacting ${contact}.</p>
       <h2>About this service</h2>
-      <p>This service sends automatic Instagram replies and messages for ${handle}. It runs on ${handle}'s own Cloudflare account using OwnChats, open-source software. This page explains what it stores.</p>
+      <p>This service sends automatic Instagram replies and messages for ${handle}. It runs on ${handle}'s own ${ctx.env.SELF_HOSTED ? "server" : "Cloudflare account"} using OwnChats, open-source software. This page explains what it stores.</p>
       <h2>What is collected</h2>
       <ul>
         <li>When you comment on a post that has an active campaign: your Instagram username, the Instagram-scoped id Meta gives this service, the comment text and its time.</li>
@@ -44,7 +44,7 @@ export function privacyPage(ctx: Ctx): Response {
         ${clicks ? html`<li>When you open a link from its messages: the time you first opened it. The link names nobody; it is one of a kind for each message.${signups ? ` The page it leads to may be given a random code, so that if you sign up with your email there, this service isn't left asking you for it again: for that, it asks ${handle}'s own system whether the code signed up.` : ""}</li>` : ""}
       </ul>
       <h2>How it is used</h2>
-      <p>To reply to your comment, send you what you asked for, and, if you gave your email, to send you what the question said you would receive. Nothing is sold. Data is processed by Meta (Instagram) and stored by Cloudflare, which hosts the service.${emailTool
+      <p>To reply to your comment, send you what you asked for, and, if you gave your email, to send you what the question said you would receive. Nothing is sold. Data is processed by Meta (Instagram) and ${ctx.env.SELF_HOSTED ? "stored on the account owner's server. Cloudflare routes traffic to this service" : "stored by Cloudflare, which hosts the service"}.${emailTool
         ? ` If you give your email, it is also passed, with your Instagram name and the wording you agreed to, to the email service ${handle} uses to send you emails, and deleted there too when you ask for your data to be deleted.`
         : " It is not shared with anyone else."}</p>
       <h2>How long it is kept</h2>

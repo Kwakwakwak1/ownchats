@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import app from "../src/index.ts";
 import { openDatabase } from "./sqlite.mjs";
+import { linkedAccounts } from "./linked.mjs";
 
 const { PUBLIC_URL, ADMIN_PASSWORD, LEAD_WEBHOOK_SECRET, APP_SWITCHER } = process.env;
 if (!ADMIN_PASSWORD || ADMIN_PASSWORD.trim().length < 12) throw new Error("Set ADMIN_PASSWORD to at least 12 characters.");
@@ -16,7 +17,8 @@ process.umask(0o077);
 mkdirSync(dir, { recursive: true });
 const DB = openDatabase(join(dir, "ownchats.sqlite"));
 DB.migrate();
-const env = { DB, ADMIN_PASSWORD, PUBLIC_URL: origin.origin, LEAD_WEBHOOK_SECRET, APP_SWITCHER };
+const env = { DB, ADMIN_PASSWORD, PUBLIC_URL: origin.origin, LEAD_WEBHOOK_SECRET, APP_SWITCHER, SELF_HOSTED: true };
+const accounts = await linkedAccounts(env, dir);
 
 const pending = new Set();
 function track(promise) {
@@ -33,9 +35,11 @@ async function tick() {
   if (running) return;
   running = true;
   try {
-    const jobs = [];
-    await app.scheduled({}, env, { waitUntil: job => jobs.push(job) });
-    await Promise.all(jobs);
+    await Promise.all(accounts.active().map(async account => {
+      const jobs = [];
+      await app.scheduled({}, account, { waitUntil: job => jobs.push(job) });
+      await Promise.all(jobs);
+    }).map(job => job.catch(() => console.error("Account scheduling failed"))));
   } catch {
     console.error("Scheduled job failed");
   } finally {
@@ -58,7 +62,7 @@ async function handle(req, res) {
   }
   // Never derive callback URLs or the same-origin check from proxy headers.
   const headers = new Headers();
-  for (const name of ["content-type", "origin", "authorization", "cookie", "user-agent", "x-hub-signature-256"]) {
+  for (const name of ["content-type", "origin", "authorization", "cookie", "user-agent", "x-hub-signature-256", "x-social-signature"]) {
     if (req.headers[name] !== undefined) headers.set(name, req.headers[name]);
   }
   headers.set("cf-connecting-ip", req.socket.remoteAddress || "unknown");
@@ -66,7 +70,7 @@ async function handle(req, res) {
     method: req.method, headers,
     body: req.method === "POST" ? Buffer.concat(chunks) : undefined,
   });
-  const response = await app.fetch(request, env, execution);
+  const response = await accounts.fetch(request, execution);
   const body = Buffer.from(await response.arrayBuffer());
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(req.method === "HEAD" ? undefined : body);
@@ -88,6 +92,7 @@ async function stop() {
   const timeout = setTimeout(() => process.exit(1), 25_000).unref();
   await new Promise(resolve => server.close(resolve));
   while (pending.size) await Promise.allSettled(pending);
+  accounts.close();
   DB.close();
   clearTimeout(timeout);
 }

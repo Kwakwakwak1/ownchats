@@ -1,6 +1,23 @@
 # Run OwnChats on Coolify
 
-Use one Dockerfile application per Instagram account. This starts an empty SQLite database, with no import from D1. The Node process handles HTTP requests, webhook work and the minute timer. Keep one replica per database and disable overlapping rollouts. A network outage or server downtime also stops polling and retries until the app is back.
+The self-hosted app starts with one empty SQLite database. There is no automatic import from D1. One Node process handles HTTP requests, webhook work and the minute timer. Keep one replica and disable overlapping rollouts. A network outage or server downtime also stops polling and retries until the app is back.
+
+## Linked Social accounts
+
+Open [Linked accounts](https://chat.kwakwakwak.com/social) after signing in. The menu at the top left also switches accounts. Instagram campaigns, messages, exports and leads use separate databases. All accounts share the same dashboard administrator, persistent volume, Meta app and callback. Anyone with dashboard access can manage every linked account.
+
+The primary account stays at the root URL in `ownchats.sqlite`. Other accounts have a fixed `/ig/<Instagram ID>` prefix and an `ig-<Instagram ID>.sqlite` database. A handle change in Social does not change the database. An inactive account drops out of the worker and webhook routes on the next sync. Its database remains on disk. If sync stops, Chat keeps the last accepted roster. Check the sync time on the directory page.
+
+The Social API's Coolify task **Sync Social accounts to OwnChats** runs `python -I /opt/ownchats-social-sync.py` every ten minutes. Coolify mounts [the sync script](../selfhost/sync-social.py) at that path. It reads platform, external ID, handle and status in a read-only transaction. The script signs the timestamped snapshot with the shared Meta app secret. It sends no credentials or publishing tokens. Rotating the app secret requires updating both services. Update the managed file and the live container together when changing the script.
+
+Facebook and TikTok entries link back to Social. For a new Instagram account, authorize the selected profile through its **Set up** link. The shared callback uses signed state to choose the account. Only use [the grant helper](../selfhost/link-grant.mjs) when the primary portfolio grant already explicitly includes the target Instagram profile. It checks the ID and username before subscribing and saving. A separate business portfolio needs its own authorization.
+
+To verify linked accounts from the Coolify host, bundle the read-only diagnostic and pipe it to the service container. It reports identity, permissions, subscriptions, scheduler status, media reads and the number of active campaigns. No test messages are sent.
+
+```sh
+node_modules/.bin/esbuild selfhost/verify-links.mjs --bundle --platform=node --target=node24 --format=esm --outfile=dist/verify-links.mjs
+orb -m coolify sudo -n docker exec -i "$CHAT_CONTAINER" node --input-type=module - < dist/verify-links.mjs
+```
 
 ## Kwakworks deployment
 

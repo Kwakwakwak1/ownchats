@@ -1,5 +1,9 @@
 export interface Env {
   DB: D1Database;
+  /** In the linked self-hosted deployment all accounts share one Meta callback. */
+  SOCIAL_ACCOUNT_ID?: string;
+  SOCIAL_ORIGIN?: string;
+  SELF_HOSTED?: boolean;
   /** Chosen on the Deploy to Cloudflare screen. Signs sessions and encrypts stored secrets, so it stays even behind Cloudflare Access. */
   ADMIN_PASSWORD?: string;
   /**

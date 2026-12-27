@@ -51,6 +51,7 @@ export async function setupPage(ctx: Ctx, url: URL, message = ""): Promise<Respo
   const s = ctx.settings;
   const tz = timeZoneOf(s);
   const base = s.base_url!;
+  const shared = ctx.env.SOCIAL_ORIGIN;
   const appEntered = !!(s.meta_app_id && s.meta_app_secret && s.meta_config_id);
   const connected = !!(s.access_token && s.ig_user_id);
   const verified = !!s.webhook_verified_at;
@@ -83,7 +84,9 @@ export async function setupPage(ctx: Ctx, url: URL, message = ""): Promise<Respo
     ${step(2, "info", "Create a Meta business portfolio", html`
       <p>Meta now asks for one before an Instagram app can be set up. It's free: go to <a href="https://business.facebook.com/" target="_blank" rel="noopener">business.facebook.com</a>, sign in with Facebook, and create a business portfolio with your name. Then add your Instagram account to it: Settings, then Accounts, then Instagram accounts.</p>`)}
 
-    ${step(3, appEntered ? "done" : "todo", "Create your Meta app", html`
+    ${step(3, appEntered ? "done" : "todo", shared ? "Kwak Social" : "Create your Meta app", shared ? html`
+      <p>This account uses the shared Meta app. <a href="${shared}/social">View linked accounts</a></p>
+    ` : html`
       <ol>
         <li>Go to <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">developers.facebook.com/apps</a>. If it's your first time, register as a developer (Meta sends codes to your phone and email).</li>
         <li>Click <b>Create app</b>. Name it anything (for example "OwnChats for yourname"). For the use case, choose <b>Manage messaging &amp; content on Instagram</b>, and no other. When asked, pick your business portfolio.</li>
@@ -114,15 +117,15 @@ export async function setupPage(ctx: Ctx, url: URL, message = ""): Promise<Respo
       : appEntered
         ? html`<p>Meta asks you to log in with Facebook or Instagram and to choose your business portfolio and Instagram account. Allow everything it asks for.</p>
             <p><a class="button" href="/setup/connect">Connect Instagram</a></p>
-            <details class="small"><summary>Meta connected you but found no Instagram account?</summary>
+            ${shared ? html`<p>Only the account selected in Social can connect here.</p>` : html`<details class="small"><summary>Meta connected you but found no Instagram account?</summary>
               <p>First check <code>business_management</code> (step 3) and that the account is in your business portfolio (step 2). If it still fails, enter your Instagram account's id by hand. Find it in Meta Business Suite: Settings, then Accounts, then Instagram accounts, then your account (the long number). Then connect again.</p>
               <form method="post" action="/setup/account-id"><input name="ig_account_hint" type="text" inputmode="numeric" value="${s.ig_account_hint ?? ""}" placeholder="17841400000000000"><p><button class="secondary">Save the id</button></p></form>
-            </details>`
+            </details>`}`
         : html`<p class="muted">Finish step 3 first.</p>`)}
 
     ${step(5, verified && allSubscribed ? "done" : connected ? "todo" : "info", "Turn on webhooks", html`
       <p>So Meta tells OwnChats about comments, DMs and button taps the moment they happen. In your app's use case, open <b>Configure webhooks</b> (on the Unified login page) and paste:</p>
-      <p class="small"><b>Callback URL</b></p>${copyField(`${base}/webhook`)}
+      <p class="small"><b>Callback URL</b></p>${copyField(`${shared || base}/webhook`)}
       <p class="small"><b>Verify token</b></p>${copyField(s.verify_token ?? "")}
       <p>Click <b>Verify and save</b>, then subscribe to the fields <code>comments</code>, <code>messages</code> and <code>messaging_postbacks</code>.</p>
       <ul class="small">
@@ -212,8 +215,9 @@ export async function saveAppValues(ctx: Ctx, request: Request, url: URL): Promi
 export async function startConnect(ctx: Ctx): Promise<Response> {
   const s = ctx.settings;
   if (!s.meta_app_id || !s.meta_config_id || !s.base_url) return redirect("/setup#step-3");
-  const state = await signValue(ctx.env.ADMIN_PASSWORD!, `connect:${ctx.now() + 10 * MINUTE}`);
-  return redirect(loginDialogUrl(s.meta_app_id, s.meta_config_id, `${s.base_url}/setup/callback`, state));
+  const prefix = ctx.env.SOCIAL_ACCOUNT_ID ? `connect:${ctx.env.SOCIAL_ACCOUNT_ID}:` : "connect:";
+  const state = await signValue(ctx.env.ADMIN_PASSWORD!, `${prefix}${ctx.now() + 10 * MINUTE}`);
+  return redirect(loginDialogUrl(s.meta_app_id, s.meta_config_id, `${ctx.env.SOCIAL_ORIGIN || s.base_url}/setup/callback`, state));
 }
 
 export async function finishConnect(ctx: Ctx, url: URL): Promise<Response> {
@@ -221,15 +225,19 @@ export async function finishConnect(ctx: Ctx, url: URL): Promise<Response> {
   const error = url.searchParams.get("error_description") ?? url.searchParams.get("error");
   if (error) return setupPage(ctx, url, `Meta stopped the connection: ${error}`);
   const state = await verifySigned(ctx.env.ADMIN_PASSWORD!, url.searchParams.get("state") ?? "");
-  if (!state?.startsWith("connect:") || Number(state.slice(8)) < ctx.now()) {
+  const prefix = ctx.env.SOCIAL_ACCOUNT_ID ? `connect:${ctx.env.SOCIAL_ACCOUNT_ID}:` : "connect:";
+  if (!state?.startsWith(prefix) || !(Number(state.slice(prefix.length)) > ctx.now())) {
     return setupPage(ctx, url, "That connection link expired. Click Connect Instagram again.");
   }
   const code = url.searchParams.get("code");
   if (!code || !s.meta_app_id || !s.meta_app_secret || !s.base_url) return redirect("/setup#step-3");
   const base = graphBase(ctx.env);
   try {
-    const token = await exchangeCode(base, s.meta_app_id, s.meta_app_secret, `${s.base_url}/setup/callback`, code);
-    const account = await findInstagramAccount(base, token, s.ig_account_hint || undefined);
+    const token = await exchangeCode(base, s.meta_app_id, s.meta_app_secret, `${ctx.env.SOCIAL_ORIGIN || s.base_url}/setup/callback`, code);
+    const account = await findInstagramAccount(base, token, ctx.env.SOCIAL_ACCOUNT_ID || s.ig_account_hint || undefined);
+    if (ctx.env.SOCIAL_ACCOUNT_ID && account.id !== ctx.env.SOCIAL_ACCOUNT_ID) {
+      return setupPage(ctx, url, "Meta returned a different account. Choose the Instagram account linked in Social.");
+    }
     const client = new GraphMetaClient(base, token, account.id, s.meta_app_id, s.meta_app_secret);
     await saveSettings(ctx.db, ctx.env.ADMIN_PASSWORD, {
       access_token: token,
